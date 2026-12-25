@@ -13,8 +13,27 @@ class ReferralsGrid(LocatorHelpers):
     )
 
     def click_add_record(self, page):
-        add_new_rec = page.locator(f"xpath={self.ADD_RECORD_XPATH}")
-        add_new_rec.click(force=True)
+        btn = None
+        for sel in (
+            "documents button:has(mat-icon:text-is('add_circle_outline'))",
+            "documents button:has(mat-icon:text-is('add_circle'))",
+            "documents button[title*='Add' i]",
+            f"xpath={self.ADD_RECORD_XPATH}",
+        ):
+            loc = page.locator(sel)
+            for i in range(loc.count()):
+                candidate = loc.nth(i)
+                try:
+                    if candidate.is_visible():
+                        btn = candidate
+                        break
+                except Exception:
+                    continue
+            if btn is not None:
+                break
+        if btn is None:
+            btn = page.locator(f"xpath={self.ADD_RECORD_XPATH}")
+        btn.click(force=True)
         print("Add record button clicked.")
         time.sleep(8)
 
@@ -40,8 +59,19 @@ class ReferralsGrid(LocatorHelpers):
 
     def search_display_name(self, page, display_name):
         search_box = self.first_visible(
-            page.locator("input.form-control.search-filter[class*='filter-10416']"), timeout=5000
-        ) or self.first_visible(page.locator("input.form-control.search-filter"), timeout=2000)
+            page.locator("input.form-control.search-filter[class*='filter-10416']"), timeout=3000
+        )
+        if search_box is None:
+            headers = page.locator("documents .slick-header-column")
+            for i in range(headers.count()):
+                txt = " ".join((headers.nth(i).inner_text() or "").split()).lower()
+                if txt in ("display name", "patient name"):
+                    col_inp = page.locator("documents .slick-headerrow-column").nth(i).locator("input").first
+                    if col_inp.count() > 0:
+                        search_box = col_inp
+                        break
+        if search_box is None:
+            search_box = self.first_visible(page.locator("input.form-control.search-filter"), timeout=2000)
         if search_box is None:
             raise RuntimeError("Display Name search box not found")
         search_box.scroll_into_view_if_needed()

@@ -2,11 +2,13 @@ import time
 
 from helpers.locators import LocatorHelpers
 from pages.dashboard_page import DashboardPage
+from pages.dynamic_form import DynamicFormFiller
 
 
 class AddRecordForm(LocatorHelpers):
     def __init__(self):
         self.dashboard = DashboardPage()
+        self.dynamic_form = DynamicFormFiller()
 
     def type_kendo_date(self, page, el, value):
         inp = el
@@ -77,44 +79,45 @@ class AddRecordForm(LocatorHelpers):
         return True
 
     def fill_add_record_form(self, page, root, rec):
-        filled = []
-        fields = (
-            (("First Name",), rec["first_name"]),
-            (("Last Name", "Surname"), rec["last_name"]),
-            (("Date of Birth", "Date Of Birth"), rec["date_of_birth"], True),
+        overrides = {
+            "First Name": rec["first_name"],
+            "Last Name": rec["last_name"],
+            "Surname": rec["last_name"],
+            "Date of Birth": rec["date_of_birth"],
+            "Date Of Birth": rec["date_of_birth"],
+        }
+        filled_entries = self.dynamic_form.fill_form(
+            page,
+            root,
+            overrides=overrides,
+            context=rec,
+            fill_optional=False,
+            skip_prefilled=True,
         )
-        for item in fields:
-            names, value = item[0], item[1]
-            is_date = len(item) == 3
+        filled_labels = {entry[0].lower() for entry in filled_entries}
+
+        # Fallback to exact-label matcher if dynamic scan missed First/Last/DOB
+        for names, value, is_date in (
+            (("First Name",), rec["first_name"], False),
+            (("Last Name", "Surname"), rec["last_name"], False),
+            (("Date of Birth", "Date Of Birth"), rec["date_of_birth"], True),
+        ):
+            if any(n.lower() in filled_labels for n in names):
+                continue
             if self.fill_by_exact_label(page, root, names, value, is_date=is_date):
-                filled.append(names[0])
-                print(f"Filled {names[0]}: {value}")
-                time.sleep(1.5)
-        if "First Name" not in filled or "Last Name" not in filled:
-            raise RuntimeError(f"First Name / Last Name were not filled. Filled: {filled}")
+                filled_labels.add(names[0].lower())
+                print(f"Filled {names[0]} (fallback): {value}")
+                time.sleep(1.0)
+
+        if "first name" not in filled_labels or (
+            "last name" not in filled_labels and "surname" not in filled_labels
+        ):
+            raise RuntimeError(f"First Name / Last Name were not filled. Filled: {sorted(filled_labels)}")
         return rec["display_name"]
 
     def save_and_close_form(self, page):
-        time.sleep(2)
-        btn = page.locator(
-            "xpath=//mat-dialog-container//button[contains(normalize-space(.), 'Save & Close')]"
-        ).first
-        btn.wait_for(state="visible", timeout=15000)
-        try:
-            btn.click()
-        except Exception:
-            btn.click(force=True)
-        print("Save & Close clicked")
+        time.sleep(1.5)
+        root = page.locator("mat-dialog-container").last
+        self.dynamic_form.save_form(page, root, prefer_close=True, max_retries=2)
         time.sleep(3)
-        errors = [
-            loc.inner_text().strip()
-            for loc in page.locator("mat-error, .mat-error").all()
-            if loc.is_visible() and loc.inner_text().strip()
-        ]
-        if errors:
-            print("Save validation errors:", errors)
-        page.locator("xpath=//mat-dialog-container//button[contains(normalize-space(.), 'Save & Close')]").first.wait_for(
-            state="hidden", timeout=40000
-        )
-        time.sleep(5)
         self.dashboard.wait_for_grid(page, "Referrals PI after save")

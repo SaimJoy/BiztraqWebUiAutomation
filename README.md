@@ -2,7 +2,7 @@
 
 Playwright scripts for Biztraq Online:
 
-- **MCC** — login, create a Referrals-PI record, search it, set Referral Status to Approved, then open module grids
+- **MCC** — login, create a Referrals-PI record, search it, set Referral Status to Approved, open Active Cases, search Patient Name, open the record, navigate to Visits, and dynamically fill & save a new Visit record
 - **BizDRIVE** — login as Joy, open BizDRIVE, upload a local folder tree, and wait for the upload toaster
 
 Application: https://biztraqonline.com/Auth/Login
@@ -38,10 +38,9 @@ BizDRIVE login always uses the `joy` account. MCC uses `ACTIVE_ACCOUNT`.
 
 ## MCC flow
 
-Creates a Referrals-PI record (First Name, Last Name, Date of Birth), searches Display Name, sets Referral Status from **New** to **Approved**, then visits Referrals-PI, Visits, and Active Cases.
+Creates a Referrals-PI record (First Name, Last Name, Date of Birth), searches Display Name, sets Referral Status from **New** to **Approved**, then navigates to **Active Cases**, searches the newly created record in the **Patient Name** column, opens it, navigates to **Visits**, clicks **Add New Record**, automatically detects mandatory required fields across varying widget types (text, textarea, currency, date/datetime pickers, Material/Kendo dropdowns, multi-selects, radio groups, checkboxes), populates relevant data, and saves the record with self-healing validation retries.
 
 ```powershell
-cd D:\BiztraqWebUiAautomation\launch_browser\playwright
 python run_mcc.py
 ```
 
@@ -78,10 +77,11 @@ playwright/
   run_mcc.py              MCC entry point
   run_bizdrive.py         BizDRIVE upload entry point
   run_build_tree.py       Local folder/PDF generator
+  TEST_CASES.md           Test case registry with steps and auto-updated statuses
   config.py               URL, accounts, BizDRIVE counts
   flows/                  MCC and BizDRIVE orchestration
-  pages/                  Login, dashboard, form, grid, BizDRIVE
-  helpers/                Locators, record data, health, local tree
+  pages/                  Login, dashboard, dynamic form, add form, grids, Active Cases, BizDRIVE
+  helpers/                Locators, record data, field data generator, test tracker, health, local tree
 ```
 
 Generated PDFs under `testdata/` and `D:\BizdriveLoadTest` are not committed.
